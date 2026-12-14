@@ -69,3 +69,90 @@ rticks is incremented when a timer interrupt causes a running process to yield. 
 | Lottery | 3 | `spin:10 spin:30 iobound:20` | `spin` | 11 | 10 | 631 | 632 |
 | Lottery | 3 | `spin:10 spin:30 iobound:20` | `spin` | 12 | 30 | 665 | 668 |
 | Lottery | 3 | `spin:10 spin:30 iobound:20` | `iobound` | 13 | 20 | 0 | 506 |
+
+## Milestone 4.1 — CPUS=1 predictions
+
+Ticket allocation: 10:20:40
+Expected runtime shares:
+- 10 tickets: 1/7 = 14.29%
+- 20 tickets: 2/7 = 28.57%
+- 40 tickets: 4/7 = 57.14%
+
+Prediction:
+At T=50, random variation should be relatively noticeable.
+At T=200, observed shares should move closer to expected shares.
+At T=1000, observed shares should generally be closer still.
+Absolute error should decrease approximately with 1/sqrt(T).
+
+## Milestone 4.2 — CPUS=3 predictions
+
+With three continuously runnable spinning processes and three CPUs,
+each process should be able to run concurrently.
+
+Prediction:
+Each process should receive approximately one-third of total runtime,
+regardless of its ticket count. This differs from CPUS=1 because
+there is no persistent competition among these three processes for
+a single CPU.
+
+### Milestone 4.1 — Results & Findings (`10:40:60`, `CPUS=1`)
+
+#### Summary of Observed Shares & Error Across Durations ($T \in \{50, 200, 1000\}$)
+
+| Duration ($T$) | Tickets | Expected Share | Trial 1 Share | Trial 2 Share | Trial 3 Share | Mean Observed Share | Mean Absolute Error |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **50** | 10 | 9.09% | 10.00% (`7/70`) | 6.90% (`4/58`) | 3.51% (`2/57`) | **6.80%** | **2.90%** |
+| **50** | 40 | 36.36% | 30.00% (`21/70`) | 31.03% (`18/58`) | 35.09% (`20/57`) | **32.04%** | **4.32%** |
+| **50** | 60 | 54.55% | 60.00% (`42/70`) | 62.07% (`36/58`) | 61.40% (`35/57`) | **61.16%** | **6.61%** |
+| **200** | 10 | 9.09% | 9.61% (`22/229`) | 12.08% (`25/207`) | 9.71% (`20/206`) | **10.47%** | **1.38%** |
+| **200** | 40 | 36.36% | 37.99% (`87/229`) | 36.71% (`76/207`) | 38.35% (`79/206`) | **37.68%** | **1.32%** |
+| **200** | 60 | 54.55% | 52.40% (`120/229`) | 51.21% (`106/207`) | 51.94% (`107/206`) | **51.85%** | **2.70%** |
+| **1000** | 10 | 9.09% | 8.25% (`83/1006`) | 8.43% (`85/1008`) | 10.00% (`100/1000`) | **8.89%** | **0.80%** |
+| **1000** | 40 | 36.36% | 36.18% (`364/1006`) | 38.69% (`390/1008`) | 34.30% (`343/1000`) | **36.39%** | **1.52%** |
+| **1000** | 60 | 54.55% | 55.57% (`559/1006`) | 52.88% (`533/1008`) | 55.70% (`557/1000`) | **54.72%** | **1.28%** |
+
+#### Key Conclusions
+1. **Proportional CPU Allocation:** Across all 9 trials, the lottery scheduler consistently allocated CPU runtime in proportion to process ticket counts (`10 : 40 : 60`, expected `9.09% : 36.36% : 54.55%`). At $T = 1000$, the three-trial average shares reached **8.89%**, **36.39%**, and **54.72%**—within `0.36` percentage points of theoretical expectations.
+2. **Convergence with Increasing Duration ($T$):** Overall mean absolute error across all processes decreased substantially as $T$ increased:
+   - **$T = 50$:** `0.0461` (`4.61%` mean absolute error) — small sample sizes exhibit noticeable trial-to-trial variance (e.g., `spin:10` ranged from `3.51%` to `10.00%`).
+   - **$T = 200$:** `0.0180` (`1.80%` mean absolute error) — a ~61% error reduction compared to $T = 50$.
+   - **$T = 1000$:** `0.0120` (`1.20%` mean absolute error) — a ~74% error reduction compared to $T = 50$, with tight clustering around the expected horizontal reference lines in `plots/4_1_shares.png`.
+3. **Comparison to Theoretical $O(1/\sqrt{T})$ Scaling:** As shown in `plots/4_1_error.png`, the measured mean absolute error closely tracks the theoretical $c/\sqrt{T}$ decay curve (`4.61%` $\rightarrow$ `1.80%` $\rightarrow$ `1.20%` vs. theoretical `4.61%` $\rightarrow$ `2.31%` $\rightarrow$ `1.03%`), confirming that sampling variance diminishes inversely with $\sqrt{T}$ as the number of lottery draws grows.
+4. **Methodology Note:** An initial $T = 1000$ run (`PID 28–34`) accidentally launched two concurrent `schedtest 1000` instances due to multi-line terminal paste and was excluded from the 27-observation dataset in favor of three isolated, single-instance $T = 1000$ runs (`PID 36–38`, `40–42`, and `44–46`).
+
+## Milestone 4.1 — Lottery Scheduler Proportionality & Convergence (`10:40:60`, `CPUS=1`)
+
+### Ticket Calculation
+- **Student ID:** `31539` ($K = 39$)
+- **Ticket counts:**
+  - $a = 10$
+  - $b = 10 \times (1 + 39 \bmod 4) = 10 \times (1 + 3) = 40$
+  - $c = 10 \times (2 + 39 \bmod 7) = 10 \times (2 + 4) = 60$
+- **Total tickets:** $10 + 40 + 60 = 110$
+- **Expected CPU shares:**
+  - Process A (`10` tickets): $10 / 110 = 9.09\%$
+  - Process B (`40` tickets): $40 / 110 = 36.36\%$
+  - Process C (`60` tickets): $60 / 110 = 54.55\%$
+
+### Summary of Observed Shares & Error Across Durations ($T \in \{50, 200, 1000\}$)
+
+| Duration ($T$) | Tickets | Expected Share | Trial 1 Share | Trial 2 Share | Trial 3 Share | Mean Observed Share | Mean Absolute Error |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **50** | 10 | 9.09% | 10.00% (`7/70`) | 6.90% (`4/58`) | 3.51% (`2/57`) | **6.80%** | **2.90%** |
+| **50** | 40 | 36.36% | 30.00% (`21/70`) | 31.03% (`18/58`) | 35.09% (`20/57`) | **32.04%** | **4.32%** |
+| **50** | 60 | 54.55% | 60.00% (`42/70`) | 62.07% (`36/58`) | 61.40% (`35/57`) | **61.16%** | **6.61%** |
+| **200** | 10 | 9.09% | 9.61% (`22/229`) | 12.08% (`25/207`) | 9.71% (`20/206`) | **10.47%** | **1.38%** |
+| **200** | 40 | 36.36% | 37.99% (`87/229`) | 36.71% (`76/207`) | 38.35% (`79/206`) | **37.68%** | **1.32%** |
+| **200** | 60 | 54.55% | 52.40% (`120/229`) | 51.21% (`106/207`) | 51.94% (`107/206`) | **51.85%** | **2.70%** |
+| **1000** | 10 | 9.09% | 8.25% (`83/1006`) | 8.43% (`85/1008`) | 10.00% (`100/1000`) | **8.89%** | **0.80%** |
+| **1000** | 40 | 36.36% | 36.18% (`364/1006`) | 38.69% (`390/1008`) | 34.30% (`343/1000`) | **36.39%** | **1.52%** |
+| **1000** | 60 | 54.55% | 55.57% (`559/1006`) | 52.88% (`533/1008`) | 55.70% (`557/1000`) | **54.72%** | **1.28%** |
+
+### Key Conclusions & Analysis
+1. **Proportional CPU Allocation:** Across all 9 trials (27 observations in `data/lottery.csv`), the lottery scheduler allocated CPU runtime proportionally to each process's ticket count (`10 : 40 : 60`, expected `9.09% : 36.36% : 54.55%`). At $T = 1000$, the three-trial average shares reached **8.89%**, **36.39%**, and **54.72%**—within `0.36` percentage points of theoretical expectations (`plots/4_1_shares.png`).
+2. **Convergence with Increasing Duration ($T$):** Overall mean absolute error across all processes decreased monotonically as $T$ grew:
+   - **$T = 50$:** `0.0461` (`4.61%` mean absolute error) — small sample sizes exhibit higher trial-to-trial variance (`spin:10` ranged from `3.51%` to `10.00%`).
+   - **$T = 200$:** `0.0180` (`1.80%` mean absolute error) — a ~61% error reduction relative to $T = 50$.
+   - **$T = 1000$:** `0.0120` (`1.20%` mean absolute error) — a ~74% error reduction relative to $T = 50$.
+3. **Comparison to Theoretical $O(1/\sqrt{T})$ Scaling:** As plotted in `plots/4_1_error.png`, the measured mean absolute error closely tracks the theoretical $c/\sqrt{T}$ decay curve (`4.61%` $\rightarrow$ `1.80%` $\rightarrow$ `1.20%`), confirming that probabilistic sampling variance diminishes inversely with $\sqrt{T}$ as the number of scheduling draws increases.
+4. **Data Hygiene Note:** An initial $T = 1000$ run (`PID 28–34`) accidentally launched two concurrent `schedtest 1000` instances due to multi-line terminal input and was excluded in favor of three isolated, single-instance $T = 1000$ runs (`PID 36–38`, `40–42`, and `44–46`).
