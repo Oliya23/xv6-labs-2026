@@ -30,6 +30,7 @@ OBJS = \
   $K/sysfile.o \
   $K/kernelvec.o \
   $K/plic.o \
+  $K/rand.o \
   $K/virtio_disk.o
 
 ifeq ($(LAB),pgtbl)
@@ -62,7 +63,13 @@ OBJS += \
 	$K/net.o \
 	$K/pci.o
 endif
+SCHEDULER ?= lottery
 
+ifeq ($(SCHEDULER),lottery)
+CFLAGS += -DSCHEDULER_LOTTERY
+else
+CFLAGS += -DSCHEDULER_RR
+endif
 
 # riscv64-unknown-elf- or riscv64-linux-gnu-
 # perhaps in /opt/riscv/bin
@@ -212,6 +219,10 @@ UPROGS=\
 	$U/_badpinfo\
 	$U/_dorphan\
 	$U/_sync\
+	$U/_spin\
+    $U/_iobound\
+	$U/_schedtest\
+	
 
 
 

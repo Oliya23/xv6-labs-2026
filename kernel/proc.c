@@ -127,6 +127,11 @@ found:
   p->state = USED;
   //m1.4
   p->nsyscall = 0;
+  //m2.1
+  p->rticks = 0;
+  p->nsched = 0;
+  //m3.1
+  p->tickets = 10;
 
   // Allocate a trapframe page.
   if ((p->trapframe = (struct trapframe *)kalloc()) == 0) {
@@ -282,6 +287,8 @@ kfork(void)
     return -1;
   }
   np->sz = p->sz;
+  np->tickets=p->tickets;
+
 
 
   // copy saved user registers.
@@ -436,6 +443,7 @@ kwait(uint64 addr)
 //  - swtch to start running that process.
 //  - eventually that process transfers control
 //    via swtch back to the scheduler.
+
 void
 scheduler(void)
 {
@@ -443,54 +451,82 @@ scheduler(void)
   struct cpu *c = mycpu();
 
   c->proc = 0;
-  for (;;) {
-    // The most recent process to run may have had interrupts
-    // turned off; enable them to avoid a deadlock if all
-    // processes are waiting. Then turn them back off
-    // to avoid a possible race between an interrupt
-    // and wfi.
-    intr_on();
-    intr_off();
 
-    int nproc = 0;
-    for (p = proc; p < &proc[NPROC]; p++) {
+  for(;;) {
+    intr_on();
+
+#ifdef SCHEDULER_RR
+
+    // Original round-robin scheduler
+    for(p = proc; p < &proc[NPROC]; p++) {
       acquire(&p->lock);
-      if (p->state != UNUSED) {
-        nproc++;
-      }
-#ifdef LAB_LOCK
-      if (p->pincpu && p->pincpu != c) {
-        release(&p->lock);
-        continue;
-      }
-#endif
-      if (p->state == RUNNABLE) {
-        // Switch to chosen process.  It is the process's job
-        // to release its lock and then reacquire it
-        // before jumping back to us.
+
+      if(p->state == RUNNABLE) {
         p->state = RUNNING;
         c->proc = p;
+        p->nsched++;
 
         swtch(&c->context, &p->context);
 
-        // Don't re-enable interrupts on release.
-        mycpu()->intena = 0;
-
-        // Process is done running for now.
-        // It should have changed its p->state before coming back.
         c->proc = 0;
       }
+
       release(&p->lock);
     }
-    if (nproc <= 2) { // only init and sh exist
-      // nothing to run; stop running on this core until an interrupt.
-      intr_on();
-#ifndef LAB_FS
-      asm volatile("wfi");
-#endif
+
+#else
+
+    // PASS 1: Count tickets belonging to RUNNABLE processes
+    int total_tickets = 0;
+
+    for(p = proc; p < &proc[NPROC]; p++) {
+      acquire(&p->lock);
+
+      if(p->state == RUNNABLE)
+        total_tickets += p->tickets;
+
+      release(&p->lock);
     }
+
+    if(total_tickets <= 0)
+      continue;
+
+    // Draw winner WITHOUT holding any process lock
+    uint winner = rand() % (uint)total_tickets;
+
+    // PASS 2: Find the process owning the winning ticket
+    uint accum = 0;
+
+    for(p = proc; p < &proc[NPROC]; p++) {
+      acquire(&p->lock);
+
+      if(p->state != RUNNABLE) {
+        release(&p->lock);
+        continue;
+      }
+
+      accum += (uint)p->tickets;
+
+      if(winner < accum) {
+        p->state = RUNNING;
+        c->proc = p;
+        p->nsched++;
+
+        swtch(&c->context, &p->context);
+
+        c->proc = 0;
+        release(&p->lock);
+        break;
+      }
+
+      release(&p->lock);
+    }
+
+#endif
   }
 }
+
+
 
 // Switch to scheduler.  Must hold only p->lock
 // and have changed proc->state. Saves and restores
@@ -747,6 +783,11 @@ getpinfo(uint64 addr, int max)
 
         pi.pid = p->pid;
         pi.state = p->state;
+        //m3
+        pi.tickets = p->tickets;
+        //m2.1
+        pi.rticks = p->rticks;
+        pi.nsched = p->nsched;
         safestrcpy(pi.name, p->name, sizeof(pi.name));
         //m1.4
         pi.nsyscall = p->nsyscall;

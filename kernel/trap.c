@@ -82,9 +82,14 @@ usertrap(void)
     kexit(-1);
 
   // give up the CPU if this is a timer interrupt.
-  if (which_dev == 2)
-    yield();
+  if (which_dev == 2){
+     struct proc *p = myproc();
 
+    acquire(&p->lock);
+    p->rticks++;
+    release(&p->lock);
+    yield();
+}
   prepare_return();
 
   // the user page table to switch to, for trampoline.S
@@ -154,9 +159,17 @@ kerneltrap()
   }
 
   // give up the CPU if this is a timer interrupt.
-  if (which_dev == 2 && myproc() != 0)
-    yield();
+  if(which_dev == 2) {
+    struct proc *p = myproc();
 
+    if(p != 0 && p->state == RUNNING) {
+        acquire(&p->lock);
+        p->rticks++;
+        release(&p->lock);
+
+        yield();
+    }
+}
   // the yield() may have caused some traps to occur,
   // so restore trap registers for use by kernelvec.S's sepc instruction.
   w_sepc(sepc);

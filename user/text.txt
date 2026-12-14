@@ -1,0 +1,79 @@
+or help, type "help".
+Type "apropos word" to search for commands related to "word"...
+Reading symbols from kernel/kernel...
+The target architecture is set to "riscv:rv64".
+0x0000000000001000 in ?? ()
+(gdb) b syscall
+Breakpoint 1 at 0x80001d48: file kernel/syscall.c, line 140.
+(gdb) c
+Continuing.
+
+Breakpoint 1, syscall () at kernel/syscall.c:140
+140     {
+(gdb) bt
+#0  syscall () at kernel/syscall.c:140
+#1  0x0000000080001b02 in usertrap () at kernel/trap.c:68
+#2  0x0000003ffffff09c in ?? ()
+(gdb) p/x p->trapframe->a7
+value has been optimized out
+(gdb) p/x $a7
+$1 = 0xf
+(gdb) n
+142       struct proc *p = myproc();
+(gdb) n
+144       num = p->trapframe->a7;
+(gdb) n
+145       if (num > 0 && num < NELEM(syscalls) && syscalls[num]) {
+(gdb) p/x p->trapframe->a7
+$2 = 0xf
+(gdb) n
+148         p->trapframe->a0 = syscalls[num]();
+(gdb) p myproc()->trapframe->a0
+$3 = 2368
+(gdb) n
+usertrap () at kernel/trap.c:81
+81        if (killed(p))
+(gdb) p myproc()->trapframe->a0
+$4 = 0
+(gdb) c
+Continuing.
+
+Breakpoint 1, syscall () at kernel/syscall.c:140
+140     {
+(gdb) p/x myproc()->trapframe->a7
+$5 = 0xa
+(gdb) bt
+#0  syscall () at kernel/syscall.c:140
+#1  0x0000000080001b02 in usertrap () at kernel/trap.c:68
+#2  0x0000003ffffff09c in ?? ()
+(gdb) n
+142       struct proc *p = myproc();
+(gdb) n
+144       num = p->trapframe->a7;
+(gdb) p myproc()->trapframe->a0
+$6 = 0
+(gdb) n
+145       if (num > 0 && num < NELEM(syscalls) && syscalls[num]) {
+(gdb) myproc()->trapframe->a0
+Undefined command: "myproc".  Try "help".
+(gdb) n
+148         p->trapframe->a0 = syscalls[num]();
+(gdb) myproc()->trapframe->a0
+Undefined command: "myproc".  Try "help".
+(gdb) p myproc()->trapframe->a0
+$7 = 0
+(gdb) n
+usertrap () at kernel/trap.c:81
+81        if (killed(p))
+(gdb) p myproc()->trapframe->a0
+$8 = 1
+(gdb) bt
+p/x myproc()->trapframe->a7
+No symbol "x" in current context.
+(gdb) bt
+#0  usertrap () at kernel/trap.c:81
+#1  0x0000003ffffff09c in ?? ()
+(gdb) p/x myproc()->trapframe->a7
+$9 = 0xa
+(gdb)
+User-space ecall: The user program places the syscall number (SYS_getpinfo) into register a7 and any arguments into a0–a5, then executes ecall. Hardware switches from user mode to supervisor mode, saves the user PC in sepc, sets scause = 8, and jumps to stvec (uservec in kernel/trampoline.S).Trap entry (uservec in kernel/trampoline.S): Saves all user registers into the process's trapframe, loads the kernel stack pointer and kernel page table (satp), and jumps to usertrap().Trap dispatch (usertrap in kernel/trap.c): Checks r_scause() == 8, increments p->trapframe->epc += 4 so execution resumes after ecall, enables interrupts (intr_on()), and calls syscall().Syscall dispatch & handler (syscall in kernel/syscall.c $\rightarrow$ sys_getpinfo in kernel/sysproc.c): Reads num = p->trapframe->a7, invokes syscalls[num]() (sys_getpinfo), and writes its return value into p->trapframe->a0.Return to user mode (usertrapret $\rightarrow$ userret $\rightarrow$ sret): usertrapret() sets stvec, sepc, and sstatus for user mode and calls userret (kernel/trampoline.S), which switches back to the user page table, restores all user registers (including the return value in a0), and executes sret to resume the user program.

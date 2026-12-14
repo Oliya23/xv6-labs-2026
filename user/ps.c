@@ -26,15 +26,17 @@ main(int argc, char *argv[])
         exit(1);
     }
 
-    printf("PID\tSTATE\tNSYSCALL\tNAME\n");
+    printf("PID\tSTATE\tNAME\tTICKETS\tRTICKS\tNSCHED\n");
 
     for(int i = 0; i < NPROC; i++) {
         if(info[i].pid != 0) {
-            printf("%d\t%s\t%d\t%s\n",
-                info[i].pid,
-                state_name(info[i].state),
-                info[i].nsyscall,
-                info[i].name);
+            printf("%d\t%d\t%s\t%d\t%d\t%d\n",
+                   info[i].pid,
+                   info[i].state,
+                   info[i].name,
+                   info[i].tickets,
+                   info[i].rticks,
+                   info[i].nsched);
         }
     }
 
