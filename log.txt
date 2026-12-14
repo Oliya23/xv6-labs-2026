@@ -1,0 +1,35 @@
+mv -f fs.img fs.img.bk
+mkfs/mkfs fs.img README  user/_cat user/_echo user/_forktest user/_grep user/_init user/_kill user/_symlinktest user/_bigfile user/_ln user/_ls user/_mkdir user/_rm user/_sh user/_stressfs user/_usertests user/_grind user/_wc user/_zombie user/_logstress user/_forphan user/_ps user/_badpinfo user/_dorphan user/_sync user/_spin user/_iobound user/_schedtest  user/_bigfile
+nmeta 71 (boot, super, log blocks 31, inode blocks 13, bitmap blocks 25) blocks 199929 total 200000
+balloc: first 1278 blocks have been allocated
+balloc: write bitmap block at sector 46
+qemu-system-riscv64 -machine virt -bios none -kernel kernel/kernel -m 128M -smp 1 -nographic -global virtio-mmio.force-legacy=false -drive file=fs.img,if=none,format=raw,id=x0,cache=unsafe -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
+
+xv6 kernel is booting
+
+sys_open: namei failed for console
+open: type=3 omode=2
+init: starting sh
+open: type=3 omode=2
+$ $ schedtest 500 spin spin spin
+exec $ failed
+$ schedtest 500 spin spin spin
+PID	NAME	TICKETS	RTICKS	NSCHED
+5	spin	0	167	172
+6	spin	0	167	168
+7	spin	0	167	168
+$ $ schedtest 500 spin spin iobound
+exec $ failed
+$ chedtest 500 spin spin iobound
+exec chedtest failed
+$ Schedtest 500 spin spin iobound
+exec Schedtest failed
+$ schedtest 500 spin spin iobound
+PID	NAME	TICKETS	RTICKS	NSCHED
+12	spin	0	250	250
+13	spin	0	250	250
+14	iobound	0	0	250
+$ x
+exec x failed
+$ QEMU: Terminated
+
