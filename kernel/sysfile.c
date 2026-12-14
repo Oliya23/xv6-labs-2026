@@ -339,7 +339,7 @@ sys_open(void)
     return -1;
 
   begin_op();
-    printk("sys_open: path=%s omode=%x\n", path, omode);
+    //printk("sys_open: path=%s omode=%x\n", path, omode);
 
   if (omode & O_CREATE) {
     ip = create(path, T_FILE, 0, 0);

@@ -208,6 +208,8 @@ UPROGS=\
 	$U/_zombie\
 	$U/_logstress\
 	$U/_forphan\
+	$U/_ps\
+	$U/_badpinfo\
 	$U/_dorphan\
 	$U/_sync\
 

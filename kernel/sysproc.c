@@ -8,6 +8,18 @@
 #include "vm.h"
 
 uint64
+sys_getpinfo(void)
+{
+    uint64 buf;
+    int max;
+
+    argaddr(0, &buf);
+    argint(1, &max);
+
+    return getpinfo(buf, max);
+}
+
+uint64
 sys_exit(void)
 {
   int n;

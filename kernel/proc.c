@@ -5,6 +5,8 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "defs.h"
+#include "pinfo.h"
+
 
 struct cpu cpus[NCPU];
 
@@ -123,6 +125,8 @@ allocproc(void)
 found:
   p->pid = allocpid();
   p->state = USED;
+  //m1.4
+  p->nsyscall = 0;
 
   // Allocate a trapframe page.
   if ((p->trapframe = (struct trapframe *)kalloc()) == 0) {
@@ -717,5 +721,52 @@ procdump(void)
     printk("%d %s %s", p->pid, state, p->name);
     printk("\n");
   }
+}
+//project implementation 
+int
+getpinfo(uint64 addr, int max)
+{
+    struct proc *p;
+    struct pinfo pi;
+    int count = 0;
+
+    if (max <= 0)
+        return -1;
+
+    for (p = proc; p < &proc[NPROC]; p++) {
+
+        if (count >= max)
+            break;
+
+        acquire(&p->lock);
+
+        if (p->state == UNUSED) {
+            release(&p->lock);
+            continue;
+        }
+
+        pi.pid = p->pid;
+        pi.state = p->state;
+        safestrcpy(pi.name, p->name, sizeof(pi.name));
+        //m1.4
+        pi.nsyscall = p->nsyscall;
+
+        release(&p->lock);
+
+
+        struct proc *curr = myproc();
+
+        if (copyout(myproc()->pagetable,
+                    curr->sz,
+                    addr + count * sizeof(pi),
+                    (char *)&pi,
+                    sizeof(pi)) < 0) {
+            return -1;
+        }
+
+        count++;
+    }
+
+    return 0;
 }
 
